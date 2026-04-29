@@ -13,9 +13,9 @@ public static class AddressNormalizer
         new(@"^(\d+)-\d+\b", RegexOptions.Compiled);
 
     // Strips: Apt 4 | Apt. 4 | Unit 4 | Suite 4B | #12 | # 12
-    // Matches the keyword followed by optional whitespace and an alphanumeric token.
+    // Uses (?<!\w) instead of \b so '#' (non-word char) is also matched after whitespace.
     private static readonly Regex InlineUnitQualifier =
-        new(@"\b(Apt\.?|Unit|Suite|#)\s*[\w\d/-]+",
+        new(@"(?<!\w)(Apt\.?|Unit|Suite|#)\s*[\w/-]+",
             RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     // Canadian postal code: A1A 1A1 or A1A1A1 (case-insensitive)
@@ -29,6 +29,10 @@ public static class AddressNormalizer
     // Interior double-comma artefact after inline unit strip: ", ," → ","
     private static readonly Regex DoubleComma =
         new(@",\s*,", RegexOptions.Compiled);
+
+    // Space before comma: "Queen St W , Toronto" → "Queen St W, Toronto"
+    private static readonly Regex SpaceBeforeComma =
+        new(@"\s+,", RegexOptions.Compiled);
 
     /// <summary>
     /// Returns the address with unit qualifiers stripped, ready for Nominatim.
@@ -49,8 +53,9 @@ public static class AddressNormalizer
         // The postal code is extracted separately and used only as a fallback key.
         s = CanadianPostalCode.Replace(s, string.Empty);
 
-        // Clean up artefacts (interior double-commas, double spaces, dangling commas)
+        // Clean up artefacts (interior double-commas, space-before-comma, double spaces, dangling commas)
         s = DoubleComma.Replace(s, ",");
+        s = SpaceBeforeComma.Replace(s, ",");
         s = MultipleSpaces.Replace(s, " ").Trim().Trim(',').Trim();
 
         return s;
