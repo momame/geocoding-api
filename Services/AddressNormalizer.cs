@@ -7,10 +7,10 @@ namespace GeocodingApi.Services;
 /// </summary>
 public static class AddressNormalizer
 {
-    // "123-12 Main St" → "12 Main St"
-    // Matches a leading number-dash prefix (the unit number) at the very start of the string.
+    // "123-12 Main St" → "123 Main St"
+    // Matches -UNIT after the leading street number, keeps the street number.
     private static readonly Regex LeadingUnitDash =
-        new(@"^\d+-", RegexOptions.Compiled);
+        new(@"^(\d+)-\d+\b", RegexOptions.Compiled);
 
     // Strips: Apt 4 | Apt. 4 | Unit 4 | Suite 4B | #12 | # 12
     // Matches the keyword followed by optional whitespace and an alphanumeric token.
@@ -26,6 +26,10 @@ public static class AddressNormalizer
     private static readonly Regex MultipleSpaces =
         new(@"\s{2,}", RegexOptions.Compiled);
 
+    // Interior double-comma artefact after inline unit strip: ", ," → ","
+    private static readonly Regex DoubleComma =
+        new(@",\s*,", RegexOptions.Compiled);
+
     /// <summary>
     /// Returns the address with unit qualifiers stripped, ready for Nominatim.
     /// </summary>
@@ -35,13 +39,18 @@ public static class AddressNormalizer
 
         var s = raw.Trim();
 
-        // Remove leading dash-unit prefix: "123-12 Main St" → "12 Main St"
-        s = LeadingUnitDash.Replace(s, string.Empty);
+        // Remove leading dash-unit prefix: "123-12 Main St" → "123 Main St"
+        s = LeadingUnitDash.Replace(s, "$1");
 
         // Remove inline unit qualifiers: "123 Main St Apt. 4B" → "123 Main St"
         s = InlineUnitQualifier.Replace(s, string.Empty);
 
-        // Clean up artefacts (double spaces, dangling commas)
+        // Strip postal code — Nominatim handles it poorly when embedded in the query string.
+        // The postal code is extracted separately and used only as a fallback key.
+        s = CanadianPostalCode.Replace(s, string.Empty);
+
+        // Clean up artefacts (interior double-commas, double spaces, dangling commas)
+        s = DoubleComma.Replace(s, ",");
         s = MultipleSpaces.Replace(s, " ").Trim().Trim(',').Trim();
 
         return s;
