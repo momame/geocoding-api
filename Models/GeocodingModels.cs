@@ -11,7 +11,7 @@ public class GeocodingResponse
     public List<GeocodingResult> Results { get; set; } = new();
 }
 
-public class GeocodingResult
+public record GeocodingResult
 {
     /// <summary>The address as originally submitted by the caller.</summary>
     public string OriginalAddress { get; set; } = string.Empty;
