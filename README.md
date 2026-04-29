@@ -8,9 +8,18 @@ ASP.NET Core 8 Web API that geocodes Canadian street addresses using the [Nomina
 
 **Prerequisites:** .NET 8 SDK
 
+**Option A — Git clone:**
 ```bash
 git clone https://github.com/momame/geocoding-api.git
 cd geocoding-api
+dotnet restore
+dotnet run
+```
+
+**Option B — Download ZIP:**
+```bash
+# Extract geocoding-api-main.zip, then:
+cd geocoding-api-main
 dotnet restore
 dotnet run
 ```
