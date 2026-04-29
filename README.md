@@ -10,7 +10,7 @@ ASP.NET Core 8 Web API that geocodes Canadian street addresses using the [Nomina
 
 ```bash
 git clone https://github.com/momame/geocoding-api.git
-cd geocoding-api/GeocodingApi
+cd geocoding-api
 dotnet restore
 dotnet run
 ```
@@ -37,15 +37,17 @@ Before querying Nominatim, raw addresses are cleaned by `AddressNormalizer.Norma
 
 | Pattern stripped | Example |
 |---|---|
-| Leading dash-unit prefix | `123-12 Main St` → `12 Main St` |
+| Leading dash-unit prefix | `123-12 Main St` → `123 Main St` |
 | `Apt` / `Apt.` | `123 Main St Apt. 4` → `123 Main St` |
-| `Unit` | `Unit 5, 123 Main St` → `123 Main St` |
+| `Unit` | `123 Main St Unit 5` → `123 Main St` |
 | `Suite` | `123 Main St Suite 200` → `123 Main St` |
 | `#` | `123 Main St #302` → `123 Main St` |
 
+The postal code is also stripped from the query sent to Nominatim (it is extracted separately and used only as a fallback key — embedding it in the query string causes Nominatim to return empty results).
+
 **Known limitations:**
 - Does not handle multi-word unit descriptors like `"Building A"` or `"Floor 3"`.
-- The leading-dash pattern assumes Canadian convention where the unit precedes the street number (`unit-streetno`). Addresses in the opposite format (`streetno-unit`, common in parts of Quebec) may not strip correctly.
+- The leading-dash pattern handles the format `streetno-unit Street` (e.g. `123-12 Main St`), stripping the unit suffix. Addresses where the unit appears as a standalone prefix before the street number may not strip correctly.
 - Normalization is purely syntactic — it cannot detect when removing a qualifier produces an ambiguous or incorrect address.
 
 ---
@@ -97,7 +99,7 @@ The `Strategy` field in the response indicates which path produced the result:
 ## Production Considerations
 
 - **Logging:** Structured logging via `ILogger<T>` throughout. Set `GeocodingApi` log level to `Debug` in development to see per-address trace output.
-- **Configuration:** `appsettings.json` exposes `Nominatim:UserAgent` and `Nominatim:TimeoutSeconds`. Update the `UserAgent` to a real contact email before deploying.
+- **Configuration:** `appsettings.json` exposes `Nominatim:UserAgent` and `Nominatim:TimeoutSeconds`. The `UserAgent` is set to the project repository URL per Nominatim's usage policy; update it to include a contact email for production deployments.
 - **Transient failures:** `NominatimClient.SearchAsync` catches all non-cancellation exceptions, logs a warning, and returns `null`. The geocoding service then returns `strategy: "not_found"` — callers should retry at the application level if needed.
 - **Persistent store:** SQLite with `EnsureCreated()` is sufficient for a single-instance service. For horizontal scaling, replace with PostgreSQL and add a `UNIQUE` index on `CacheKey`.
 - **Health / observability:** Consider adding `/health` (Microsoft.Extensions.Diagnostics.HealthChecks) and an Application Insights or OpenTelemetry exporter for production.
