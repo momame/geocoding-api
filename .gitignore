@@ -1,0 +1,19 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+
+## SQLite database files (runtime artifact, not source)
+*.db
+*.db-shm
+*.db-wal
+
+## Generated XML docs (built artifact)
+*.xml
+
+## OS
+.DS_Store
+Thumbs.db
